@@ -1,6 +1,8 @@
 #!/bin/bash
-# Builds a universal Release, signs it, packages a drag-to-Applications DMG, and notarizes it
-# when a Developer ID certificate and a notarytool profile are available.
+# Builds a universal Release on this Mac, signs it, packages a drag-to-Applications DMG, and
+# notarizes it when a Developer ID certificate and a notarytool profile are available.
+# Published releases are built by .github/workflows/release.yml instead, which also signs the
+# update feed.
 #
 #   scripts/release.sh [output-dir]
 #
@@ -38,20 +40,7 @@ for appex in "$app"/Contents/PlugIns/*.appex; do pluginkit -r "$appex" 2>/dev/nu
 version="$(defaults read "$app/Contents/Info" CFBundleShortVersionString)"
 dmg="$out/Greece-$version.dmg"
 
-staging="$(mktemp -d -t greece-dmg)"
-trap 'rm -rf "$staging"' EXIT
-mkdir -p "$staging/payload"
-ditto "$app" "$staging/payload/Greece.app"
-swift "$repo/scripts/dmg-background.swift" "$staging/background.png"
-create-dmg --overwrite --volname Greece \
-  --window-pos 200 140 --window-size 680 440 \
-  --background "$staging/background.png" \
-  --icon-size 112 --text-size 14 \
-  --icon Greece.app 180 220 --hide-extension Greece.app \
-  --app-drop-link 500 220 --filesystem APFS --format ULFO \
-  --no-internet-enable "$dmg" "$staging/payload" >/dev/null
-hdiutil verify "$dmg" >/dev/null
-codesign --sign "$identity" --timestamp "$dmg"
+"$repo/scripts/package-dmg.sh" "$app" "$dmg" "$identity"
 
 if [[ $developer_id -eq 1 && -n "${GREECE_NOTARY_PROFILE:-}" ]]; then
   xcrun notarytool submit "$dmg" --keychain-profile "$GREECE_NOTARY_PROFILE" --wait

@@ -26,7 +26,7 @@ for appex in "$dest"/Contents/PlugIns/*.appex; do
   id="$(defaults read "$appex/Contents/Info" CFBundleIdentifier)"
   for _ in $(seq 1 40); do
     pluginkit -a "$appex"
-    pluginkit -m -A -D -v -i "$id" | grep -q "$dest" && break
+    grep -q "$dest" <<< "$(pluginkit -m -A -D -v -i "$id")" && break
     sleep 0.5
   done
   pluginkit -e use -i "$id"
@@ -46,7 +46,8 @@ done
 for appex in "$dest"/Contents/PlugIns/*.appex; do
   id="$(defaults read "$appex/Contents/Info" CFBundleIdentifier)"
   for attempt in $(seq 1 60); do
-    pluginkit -m -A -D -v -i "$id" | grep -q "^+.*$dest" && break
+    # (Not `pluginkit | grep -q`: under pipefail, grep stopping early can fail the pipeline.)
+    grep -q "^+.*$dest" <<< "$(pluginkit -m -A -D -v -i "$id")" && break
     if [[ $attempt == 60 ]]; then
       echo "Quick Look did not register $id from $dest" >&2
       exit 1
