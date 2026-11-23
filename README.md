@@ -67,6 +67,7 @@ Open Greece once and it walks you through turning previews on. Every setting com
 - **Diagnostics** checks that Quick Look really uses this copy of Greece, finds other apps' extensions that compete for the same files, and fixes problems with one button.
 - **The menu bar** lists the files you previewed recently and the files Claude Code and Codex just edited, one click from Quick Look.
 - **`greece`** in Terminal previews any file, or whatever you pipe into it.
+- **Updates** install themselves. Greece checks its GitHub releases every hour, downloads a new version in the background, checks that it's signed with Greece's key, and installs it when Greece quits, or right away from Settings → General.
 - Greece speaks 17 languages, in the app and in every preview, down to Finder's Kind column: English, German, French, Spanish, Italian, Portuguese, Dutch, Swedish, Polish, Turkish, Greek, Russian, Ukrainian, Japanese, Korean and Chinese (Simplified and Traditional), in Apple's own words for macOS.
 
 ## Privacy
@@ -74,7 +75,7 @@ Open Greece once and it walks you through turning previews on. Every setting com
 - Previews are rendered on your Mac. No accounts, analytics or tracking.
 - Every library, font and the map basemap ship with the app. Nothing is fetched from a CDN.
 - Files are opened read-only. Databases are opened immutable. Archives and disk images are read in place; a file you select inside one is copied to a private temporary folder to show it.
-- The only network access is remote images in Markdown and notebooks, which you can turn off. They are fetched by Greece without cookies or credentials and kept in its own cache.
+- Greece goes online for two things, and you can turn off both: remote images in Markdown and notebooks, fetched without cookies or credentials and kept in Greece's own cache; and update checks, which ask Greece's GitHub releases for the latest version and send nothing about you or your files.
 - Untrusted HTML is sanitized, and every preview page runs under a strict Content Security Policy.
 
 ## Building
@@ -119,11 +120,30 @@ Set `GREECE_NO_TYPING=1` to render the Quick Look layout (no typeable fields) an
 
 ### Releasing
 
+Publishing a GitHub release tagged `vX.Y.Z` runs [`.github/workflows/release.yml`](.github/workflows/release.yml). It:
+
+1. tests the release scripts and the app;
+2. archives a universal build signed with the team's certificate, versioned from the tag;
+3. smoke-tests the archive: every executable inside is signed by the team with the hardened runtime, and the archived binary draws a thumbnail and renders a preview through WebKit;
+4. packages and signs `Greece.dmg`, and notarizes the app and the disk image when it has a Developer ID;
+5. signs the update feed with Greece's update key, checks that signature against the public key inside the app it just built, and attaches `Greece.dmg` and `appcast.xml` to the release.
+
+| Secret | What it is |
+| --- | --- |
+| `MACOS_CERTIFICATE_P12_BASE64`, `MACOS_CERTIFICATE_PASSWORD` | The signing certificate as a base64 `.p12`, and its password |
+| `APPLE_TEAM_ID` | The certificate's team, which is also the App Group's prefix |
+| `SPARKLE_PRIVATE_KEY` | The key that signs updates. Its public half is `SUPublicEDKey` in `Greece/App/Info.plist` |
+| `APPLE_NOTARY_KEY_ID`, `APPLE_NOTARY_ISSUER_ID`, `APPLE_NOTARY_PRIVATE_KEY` | Optional. An App Store Connect API key for notarization, used with a Developer ID certificate |
+
+Greece is always signed by its team: its extensions share settings through an App Group that macOS only opens to the team's code, so an ad-hoc build couldn't show a preview and the workflow refuses to make one. Until there's a Developer ID, releases are signed with an Apple Development certificate, and macOS asks for confirmation the first time Greece is opened (System Settings → Privacy & Security → Open Anyway). To switch, replace the two certificate secrets with a Developer ID Application `.p12` and add the notary key. Keep `SPARKLE_PRIVATE_KEY` as it is: installed copies accept an update signed with a new certificate because the update key stays the same, so never change both at once.
+
+To run the workflow on this Mac with [act](https://github.com/nektos/act) (it builds in act's own copy of the repository and uploads nothing):
+
 ```sh
-scripts/release.sh            # universal build, signed, packaged as build/release/Greece-<version>.dmg
+act release -e release-event.json -P macos-26=-self-hosted --secret-file signing.secrets
 ```
 
-The script signs with a Developer ID Application certificate when one is in the keychain and notarizes when `GREECE_NOTARY_PROFILE` names a `notarytool` profile. Without them it still produces a working, signed DMG, but Gatekeeper on other Macs will block it until it's notarized.
+`scripts/release.sh` builds and packages a DMG on this Mac without the workflow.
 
 ## How it works
 
