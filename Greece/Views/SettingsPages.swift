@@ -378,6 +378,8 @@ struct GeneralPage: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
 
+            UpdatesSection()
+
             Section("Quick Look") {
                 LabeledContent("Status") {
                     switch status.state {
@@ -437,7 +439,7 @@ struct AboutPage: View {
             Section("Privacy") {
                 Label("Previews are rendered on your Mac. Greece has no accounts, analytics or tracking.", systemImage: "lock.shield")
                 Label("Files are opened read-only. Databases are never modified, and archives are never extracted.", systemImage: "doc.badge.clock")
-                Label("The only network access is loading remote images in Markdown, which you can turn off.", systemImage: "network")
+                Label("Greece goes online only to check for updates and to load remote images in documents. You can turn both off.", systemImage: "network")
             }
             Section("Acknowledgements") {
                 ForEach(Samples.licenses, id: \.name) { license in
@@ -483,5 +485,49 @@ final class LoginItem: ObservableObject {
             NSLog("[Greece] login item: \(error)")
         }
         isOn = SMAppService.mainApp.status == .enabled
+    }
+}
+
+// MARK: - Updates
+
+/// Automatic checking and installing, a manual check, and what the last check found.
+struct UpdatesSection: View {
+    @ObservedObject private var updater = AppUpdater.shared
+
+    var body: some View {
+        Section {
+            Toggle("Check for updates automatically",
+                   isOn: Binding(get: { updater.automaticallyChecks }, set: { updater.setAutomaticChecks($0) }))
+            Toggle("Download and install updates automatically",
+                   isOn: Binding(get: { updater.automaticallyInstalls }, set: { updater.setAutomaticInstalls($0) }))
+                .disabled(!updater.automaticallyChecks)
+            LabeledContent {
+                HStack(spacing: 8) {
+                    if updater.isChecking { ProgressView().controlSize(.small) }
+                    CheckForUpdatesButton()
+                }
+            } label: {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Last checked")
+                    Text(updater.lastChecked.map { $0.formatted(.relative(presentation: .named)) }
+                         ?? String(localized: "Not yet", comment: "Settings › Updates: no update check has happened"))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            if let version = updater.readyVersion {
+                LabeledContent {
+                    Button("Restart to Update") { updater.installReadyUpdate() }
+                } label: {
+                    Text("Greece \(version) is ready to install", comment: "Settings › Updates; the argument is a version such as 1.2.0")
+                }
+            } else if let status = updater.status {
+                Text(status).font(.caption).foregroundStyle(.secondary)
+            }
+        } header: {
+            Text("Updates")
+        } footer: {
+            Text("Greece looks for new versions in its GitHub releases. Every update is signed, and Greece checks the signature before installing it.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
     }
 }

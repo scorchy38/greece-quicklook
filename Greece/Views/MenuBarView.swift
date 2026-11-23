@@ -72,6 +72,7 @@ struct MenuBarView: View {
                     NSApp.activate(ignoringOtherApps: true)
                 }
                 Spacer()
+                CheckForUpdatesButton()
                 Button("Quit") { NSApp.terminate(nil) }
             }
             .buttonStyle(.borderless)

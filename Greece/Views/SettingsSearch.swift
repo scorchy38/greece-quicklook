@@ -61,6 +61,8 @@ struct SettingsEntry: Identifiable, Hashable {
         .init(title: "Recently previewed files", page: .general, keywords: "history recents privacy"),
         .init(title: "Open at login", page: .general, keywords: "startup launch login items"),
         .init(title: "Terminal command", page: .general, keywords: "cli command line shell greece install pipe"),
+        .init(title: "Check for updates automatically", page: .general, keywords: "updates new version release upgrade sparkle github"),
+        .init(title: "Download and install updates automatically", page: .general, keywords: "updates upgrade silent background install"),
         .init(title: "Turn on Greece", page: .general, keywords: "enable extension quick look status"),
         .init(title: "Restart Quick Look", page: .general, keywords: "reset cache refresh qlmanage"),
         .init(title: "Restore default settings", page: .general, keywords: "reset defaults"),

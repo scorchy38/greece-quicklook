@@ -30,6 +30,7 @@ struct GreeceApp: App {
         .commands {
             CommandGroup(replacing: .newItem) {}
             CommandGroup(after: .appInfo) {
+                CheckForUpdatesButton()
                 Button("Restart Quick Look") { status.resetQuickLook() }
             }
             CommandGroup(replacing: .help) {
@@ -54,6 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        AppUpdater.shared.start()
         closeObserver = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { note in
             guard let window = note.object as? NSWindow, window.identifier?.rawValue.hasPrefix("main") == true,
                   SettingsStore.shared.settings.showInMenuBar else { return }
