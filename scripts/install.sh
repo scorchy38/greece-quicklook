@@ -4,6 +4,8 @@
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 src="${1:-$repo/build/dd/Build/Products/Release/Greece.app}"
+# Absolute, because `defaults read` takes a relative path as a domain name and fails.
+src="$(cd "$(dirname "$src")" && pwd)/$(basename "$src")"
 dest=/Applications/Greece.app
 lsregister=/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/LaunchServices.framework/Versions/A/Support/lsregister
 ids=()
