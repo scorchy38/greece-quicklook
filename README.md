@@ -120,7 +120,7 @@ Set `GREECE_NO_TYPING=1` to render the Quick Look layout (no typeable fields) an
 
 ### Releasing
 
-Publishing a GitHub release tagged `vX.Y.Z` runs [`.github/workflows/release.yml`](.github/workflows/release.yml). It:
+Publishing a GitHub release tagged with its version, such as `1.2.0`, runs [`.github/workflows/release.yml`](.github/workflows/release.yml). It:
 
 1. tests the release scripts and the app;
 2. archives a universal build signed with the team's certificate, versioned from the tag;

@@ -1,7 +1,8 @@
 name: Release
 
-# Publishing a GitHub release tagged vX.Y.Z builds, tests, signs, packages and (with a Developer ID)
-# notarizes Greece, then attaches Greece.dmg and the signed update feed, appcast.xml, to the release.
+# Publishing a GitHub release tagged with its version, such as 1.2.0, builds, tests, signs, packages
+# and (with a Developer ID) notarizes Greece, then attaches Greece.dmg and the signed update feed,
+# appcast.xml, to the release.
 # Installed copies find the update through releases/latest/download/appcast.xml.
 #
 # Locally, with act (macOS jobs run on this Mac; nothing is uploaded):
@@ -45,7 +46,7 @@ jobs:
           import os, re
           match = re.fullmatch(r'v?(\d+\.\d+\.\d+)(?:[-+][A-Za-z0-9.-]+)?', os.environ['RELEASE_TAG'])
           if not match:
-              raise SystemExit('Release tags must be versions such as v1.2.0')
+              raise SystemExit('Release tags must be versions such as 1.2.0')
           build = 1000 + int(os.environ['GITHUB_RUN_NUMBER'])
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               output.write(f'version={match.group(1)}\nbuild={build}.{os.environ["GITHUB_RUN_ATTEMPT"]}\n')

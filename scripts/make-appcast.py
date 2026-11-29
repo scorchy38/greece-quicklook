@@ -6,7 +6,7 @@ account on the release Mac. The key is piped to Sparkle, never passed as an argu
 The signature is then verified against the public key inside the app being shipped, so a
 mismatched secret fails the release instead of shipping an update nobody can install.
 
-    scripts/make-appcast.py --app Greece.app --dmg Greece.dmg --tag v1.2.0 \\
+    scripts/make-appcast.py --app Greece.app --dmg Greece.dmg --tag 1.2.0 \\
         --sign-tool Sparkle/bin/sign_update --output appcast.xml [--notes notes.html]
 """
 import argparse
