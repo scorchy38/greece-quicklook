@@ -24,7 +24,8 @@ final class AppUpdater: NSObject, ObservableObject, SPUUpdaterDelegate {
     @Published private(set) var readyVersion: String?
     private var installNow: (() -> Void)?
 
-    var isChecking: Bool { probing || frameworkChecking }
+    /// A downloaded update waiting to install keeps Sparkle's session open; that isn't a check.
+    var isChecking: Bool { probing || (frameworkChecking && readyVersion == nil) }
     var canRequestCheck: Bool { !isChecking && (!started || canCheck) }
 
     private lazy var controller = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: self, userDriverDelegate: nil)
@@ -168,13 +169,14 @@ final class AppUpdater: NSObject, ObservableObject, SPUUpdaterDelegate {
     // MARK: - SPUUpdaterDelegate
 
     /// Greece usually stays open in the menu bar, so an update that waits for it to quit could wait
-    /// a long time: Settings offers to install it now. Sparkle stays in charge too (returning
-    /// false), so it still installs on quit and reminds about an update that waits too long.
+    /// a long time: the menu bar and Settings offer to install it now. Sparkle only honours the
+    /// immediate-install block when the delegate takes charge (returns true); it still installs
+    /// the update when Greece quits, and the menu bar row replaces its reminder alert.
     func updater(_ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem,
                  immediateInstallationBlock immediateInstallHandler: @escaping () -> Void) -> Bool {
         readyVersion = item.displayVersionString
         installNow = immediateInstallHandler
-        return false
+        return true
     }
 
     func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: Error?) {
@@ -191,12 +193,17 @@ final class AppUpdater: NSObject, ObservableObject, SPUUpdaterDelegate {
     }
 }
 
-/// "Check for Updates…", for the app menu and the menu bar: disabled while a check is running.
+/// "Check for Updates…", for the app menu and Settings: disabled while a check is running, and
+/// "Restart to Update" once an update is downloaded and waiting.
 struct CheckForUpdatesButton: View {
     @ObservedObject var updater = AppUpdater.shared
 
     var body: some View {
-        Button(String(localized: "Check for Updates…", comment: "Menu item and button: looks for a new version of Greece")) { updater.check() }
-            .disabled(!updater.canRequestCheck)
+        if updater.readyVersion != nil {
+            Button(String(localized: "Restart to Update")) { updater.installReadyUpdate() }
+        } else {
+            Button(String(localized: "Check for Updates…", comment: "Menu item and button: looks for a new version of Greece")) { updater.check() }
+                .disabled(!updater.canRequestCheck)
+        }
     }
 }

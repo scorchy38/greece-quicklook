@@ -67,7 +67,7 @@ Open Greece once and it walks you through turning previews on. Every setting com
 - **Diagnostics** checks that Quick Look really uses this copy of Greece, finds other apps' extensions that compete for the same files, and fixes problems with one button.
 - **The menu bar** lists the files you previewed recently and the files Claude Code and Codex just edited, one click from Quick Look.
 - **`greece`** in Terminal previews any file, or whatever you pipe into it.
-- **Updates** install themselves. Greece checks its GitHub releases every hour, downloads a new version in the background, checks that it's signed with Greece's key, and installs it when Greece quits, or right away from Settings → General.
+- **Updates** install themselves. Greece checks its GitHub releases every hour, downloads a new version in the background, checks that it's signed with Greece's key, and installs it when Greece quits, or right away from the menu bar or Settings → General.
 - Greece speaks 17 languages, in the app and in every preview, down to Finder's Kind column: English, German, French, Spanish, Italian, Portuguese, Dutch, Swedish, Polish, Turkish, Greek, Russian, Ukrainian, Japanese, Korean and Chinese (Simplified and Traditional), in Apple's own words for macOS.
 
 ## Privacy

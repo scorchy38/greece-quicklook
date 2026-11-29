@@ -515,11 +515,8 @@ struct UpdatesSection: View {
                 }
             }
             if let version = updater.readyVersion {
-                LabeledContent {
-                    Button("Restart to Update") { updater.installReadyUpdate() }
-                } label: {
-                    Text("Greece \(version) is ready to install", comment: "Settings › Updates; the argument is a version such as 1.2.0")
-                }
+                Text("Greece \(version) is ready to install", comment: "Settings › Updates; the argument is a version such as 1.2.0")
+                    .font(.caption).foregroundStyle(.secondary)
             } else if let status = updater.status {
                 Text(status).font(.caption).foregroundStyle(.secondary)
             }

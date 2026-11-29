@@ -4,6 +4,7 @@ import AppKit
 /// The menu bar window: recent previews and agent edits, one click from Quick Look.
 struct MenuBarView: View {
     @ObservedObject var recents: RecentFiles
+    @ObservedObject private var updater = AppUpdater.shared
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
@@ -63,6 +64,26 @@ struct MenuBarView: View {
             .frame(maxHeight: 460)
             .fixedSize(horizontal: false, vertical: true)
 
+            if let version = updater.readyVersion {
+                Divider()
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "arrow.down.circle.fill").foregroundStyle(.tint)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Greece \(version) is ready to install", comment: "Settings › Updates; the argument is a version such as 1.2.0")
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button("Restart to Update") {
+                            dismiss()
+                            updater.installReadyUpdate()
+                        }
+                        .buttonStyle(.link)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .font(.callout)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+            }
+
             Divider()
             HStack {
                 Button("Open Greece") {
@@ -72,7 +93,7 @@ struct MenuBarView: View {
                     NSApp.activate(ignoringOtherApps: true)
                 }
                 Spacer()
-                CheckForUpdatesButton()
+                if updater.readyVersion == nil { CheckForUpdatesButton() }
                 Button("Quit") { NSApp.terminate(nil) }
             }
             .buttonStyle(.borderless)
