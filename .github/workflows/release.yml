@@ -78,7 +78,7 @@ jobs:
           # on a developer Mac are reported, not enforced, on a shared runner.
           TEST_RUNNER_CI: "true"
         run: |
-          set -o pipefail
+          mkdir -p build
           xcodebuild test \
             -project Greece.xcodeproj -scheme Greece -destination 'platform=macOS' \
             -derivedDataPath build/test \
@@ -86,11 +86,17 @@ jobs:
             CODE_SIGN_IDENTITY="${{ steps.signing.outputs.identity }}" \
             DEVELOPMENT_TEAM="${{ steps.signing.outputs.team }}" \
             OTHER_CODE_SIGN_FLAGS="--keychain ${{ steps.signing.outputs.keychain }}" \
-            | grep -E ": error: |Test Case .* failed|Executed [0-9]+ tests|Testing failed|TEST (SUCCEEDED|FAILED)"
+            > build/test.log 2>&1 && status=0 || status=$?
+          grep -E "Executed [0-9]+ tests|TEST (SUCCEEDED|FAILED)" build/test.log | tail -2
+          if [ "$status" -ne 0 ]; then
+            # A failure's message can run over several lines: show each error with what follows it.
+            grep -A 40 -E ": error: |Testing failed" build/test.log | head -500
+            exit "$status"
+          fi
 
       - name: Archive Greece
         run: |
-          set -o pipefail
+          mkdir -p build
           xcodebuild archive \
             -project Greece.xcodeproj -scheme Greece -configuration Release \
             -destination 'generic/platform=macOS' \
@@ -104,7 +110,13 @@ jobs:
             CODE_SIGN_IDENTITY="${{ steps.signing.outputs.identity }}" \
             DEVELOPMENT_TEAM="${{ steps.signing.outputs.team }}" \
             OTHER_CODE_SIGN_FLAGS="--timestamp --keychain ${{ steps.signing.outputs.keychain }}" \
-            | grep -E ": error: |warning: .*(sign|entitle)|ARCHIVE (SUCCEEDED|FAILED)"
+            > build/archive.log 2>&1 && status=0 || status=$?
+          grep -E "warning: .*(sign|entitle)|ARCHIVE (SUCCEEDED|FAILED)" build/archive.log || true
+          if [ "$status" -ne 0 ]; then
+            grep -A 20 -E ": error: " build/archive.log | head -300
+            tail -40 build/archive.log
+            exit "$status"
+          fi
 
       - name: Notarize and staple the app
         if: steps.signing.outputs.notarize == 'true'
