@@ -1,0 +1,196 @@
+name: Release
+
+# Publishing a GitHub release tagged with its version, such as 1.2.0, builds, tests, signs, packages
+# and (with a Developer ID) notarizes Greece, then attaches Greece.dmg and the signed update feed,
+# appcast.xml, to the release.
+# Installed copies find the update through releases/latest/download/appcast.xml.
+#
+# Locally, with act (macOS jobs run on this Mac; nothing is uploaded):
+#   act release -e release-event.json -P macos-26=-self-hosted --secret-file signing.secrets
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: greece-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode 26.6
+        if: ${{ !env.ACT }}
+        run: sudo xcode-select -s /Applications/Xcode_26.6.app/Contents/Developer
+
+      - name: Install build tools
+        run: |
+          brew install xcodegen create-dmg
+          xcodebuild -version
+
+      - name: Set release versions
+        id: version
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          python3 - <<'PY'
+          import os, re
+          match = re.fullmatch(r'v?(\d+\.\d+\.\d+)(?:[-+][A-Za-z0-9.-]+)?', os.environ['RELEASE_TAG'])
+          if not match:
+              raise SystemExit('Release tags must be versions such as 1.2.0')
+          build = 1000 + int(os.environ['GITHUB_RUN_NUMBER'])
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write(f'version={match.group(1)}\nbuild={build}.{os.environ["GITHUB_RUN_ATTEMPT"]}\n')
+          PY
+
+      - name: Generate the project
+        run: |
+          xcodegen generate
+          scripts/sync-types.py --check
+
+      - name: Test release scripts
+        run: python3 -m unittest discover -s scripts/tests -p 'test_*.py'
+
+      - name: Configure signing
+        id: signing
+        env:
+          MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+          APPLE_NOTARY_PRIVATE_KEY: ${{ secrets.APPLE_NOTARY_PRIVATE_KEY }}
+        run: python3 scripts/configure-signing.py
+
+      # Signed like the release: the extensions' App Group only opens to the team's code.
+      - name: Test Greece
+        env:
+          # xcodebuild passes TEST_RUNNER_ variables to tests without the prefix: speed budgets set
+          # on a developer Mac are reported, not enforced, on a shared runner.
+          TEST_RUNNER_CI: "true"
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project Greece.xcodeproj -scheme Greece -destination 'platform=macOS' \
+            -derivedDataPath build/test \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="${{ steps.signing.outputs.identity }}" \
+            DEVELOPMENT_TEAM="${{ steps.signing.outputs.team }}" \
+            OTHER_CODE_SIGN_FLAGS="--keychain ${{ steps.signing.outputs.keychain }}" \
+            | grep -E ": error: |Test Case .* failed|Executed [0-9]+ tests|Testing failed|TEST (SUCCEEDED|FAILED)"
+
+      - name: Archive Greece
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project Greece.xcodeproj -scheme Greece -configuration Release \
+            -destination 'generic/platform=macOS' \
+            -archivePath build/Greece.xcarchive \
+            -derivedDataPath build/archive \
+            ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
+            MARKETING_VERSION="${{ steps.version.outputs.version }}" \
+            CURRENT_PROJECT_VERSION="${{ steps.version.outputs.build }}" \
+            ENABLE_HARDENED_RUNTIME=YES \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="${{ steps.signing.outputs.identity }}" \
+            DEVELOPMENT_TEAM="${{ steps.signing.outputs.team }}" \
+            OTHER_CODE_SIGN_FLAGS="--timestamp --keychain ${{ steps.signing.outputs.keychain }}" \
+            | grep -E ": error: |warning: .*(sign|entitle)|ARCHIVE (SUCCEEDED|FAILED)"
+
+      - name: Notarize and staple the app
+        if: steps.signing.outputs.notarize == 'true'
+        env:
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+          APPLE_NOTARY_PRIVATE_KEY: ${{ secrets.APPLE_NOTARY_PRIVATE_KEY }}
+        run: |
+          python3 scripts/notarize.py build/Greece.xcarchive/Products/Applications/Greece.app \
+            --identity "${{ steps.signing.outputs.identity }}" --kind "${{ steps.signing.outputs.kind }}"
+
+      - name: Smoke-test the archived app
+        run: |
+          python3 scripts/smoke-test.py build/Greece.xcarchive/Products/Applications/Greece.app \
+            --team "${{ steps.signing.outputs.team }}"
+
+      - name: Package the disk image
+        run: |
+          scripts/package-dmg.sh build/Greece.xcarchive/Products/Applications/Greece.app build/Greece.dmg \
+            "${{ steps.signing.outputs.identity }}"
+
+      - name: Notarize and staple the disk image
+        if: steps.signing.outputs.notarize == 'true'
+        env:
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+          APPLE_NOTARY_PRIVATE_KEY: ${{ secrets.APPLE_NOTARY_PRIVATE_KEY }}
+        run: |
+          python3 scripts/notarize.py build/Greece.dmg \
+            --identity "${{ steps.signing.outputs.identity }}" --kind "${{ steps.signing.outputs.kind }}"
+
+      - name: Fetch the pinned Sparkle tools
+        run: |
+          mkdir -p build/sparkle
+          curl -fsSL -o build/sparkle/Sparkle-2.10.1.tar.xz \
+            https://github.com/sparkle-project/Sparkle/releases/download/2.10.1/Sparkle-2.10.1.tar.xz
+          echo '1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27  build/sparkle/Sparkle-2.10.1.tar.xz' | shasum -a 256 -c -
+          tar -xf build/sparkle/Sparkle-2.10.1.tar.xz -C build/sparkle
+
+      # Sparkle shows these in its update window, rendered as GitHub renders the release.
+      - name: Render release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ github.event.release.body }}
+        run: |
+          if [ -n "$NOTES" ]; then
+            gh api markdown -f text="$NOTES" -f mode=gfm -f context="${{ github.repository }}" > build/notes.html
+          fi
+
+      - name: Sign and verify the update feed
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          test -n "$SPARKLE_PRIVATE_KEY" || { echo 'Missing the update-signing key, SPARKLE_PRIVATE_KEY'; exit 1; }
+          python3 scripts/make-appcast.py \
+            --app build/Greece.xcarchive/Products/Applications/Greece.app \
+            --dmg build/Greece.dmg \
+            --tag "$RELEASE_TAG" \
+            --sign-tool build/sparkle/bin/sign_update \
+            --notes build/notes.html \
+            --output build/appcast.xml
+
+      - name: Attach to the release
+        if: ${{ !env.ACT }}
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            build/Greece.dmg
+            build/appcast.xml
+
+      - name: Show what would be attached
+        if: ${{ env.ACT }}
+        run: ls -l build/Greece.dmg build/appcast.xml
+
+      - name: Remove the signing keychain
+        if: always()
+        run: |
+          keychain="${{ steps.signing.outputs.keychain }}"
+          if [ -n "$keychain" ] && [ -f "$keychain" ]; then security delete-keychain "$keychain"; fi
+
+      # Building registers the products' extensions with macOS. On a developer's Mac (act), don't
+      # leave them competing with the installed Greece for Quick Look.
+      - name: Unregister built extensions
+        if: always()
+        run: |
+          find build -name '*.appex' -path '*/PlugIns/*' -prune -print 2>/dev/null | while read -r appex; do
+            pluginkit -r "$PWD/$appex" 2>/dev/null || true
+          done
