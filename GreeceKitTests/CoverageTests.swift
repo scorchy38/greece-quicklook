@@ -4,7 +4,8 @@ import UniformTypeIdentifiers
 
 /// Every language Greece highlights must actually reach Greece in Quick Look: its extension has to
 /// resolve to a content type the extension claims. Undeclared extensions get throwaway "dyn." types
-/// that Quick Look hands to its plain-text viewer instead.
+/// that Quick Look hands to its plain-text viewer instead. A type only another app declares (Xcode
+/// declares TOML, INI, SQL and more) counts as undeclared: a Mac without that app lacks it.
 final class CoverageTests: XCTestCase {
     private let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
 
@@ -58,6 +59,18 @@ final class CoverageTests: XCTestCase {
         return map
     }
 
+    /// The bundle that declares a content type on this Mac. Looked up at run time because Launch
+    /// Services' only API for it, UTTypeCopyDeclaringBundleURL, is deprecated without a replacement.
+    private func declaringBundle(of identifier: String) -> URL? {
+        typealias Copy = @convention(c) (CFString) -> Unmanaged<CFURL>?
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "UTTypeCopyDeclaringBundleURL") else { return nil }
+        return unsafeBitCast(symbol, to: Copy.self)(identifier as CFString)?.takeRetainedValue() as URL?
+    }
+
+    private func partOfMacOS(_ bundle: URL) -> Bool {
+        ["/System/", "/Library/Apple/", "/usr/"].contains { bundle.path.hasPrefix($0) }
+    }
+
     func testEveryHighlightedExtensionReachesGreece() throws {
         let claims = try claimed()
         let declarations = try declared()
@@ -69,6 +82,10 @@ final class CoverageTests: XCTestCase {
             }
             guard let type = UTType(filenameExtension: ext), !type.isDynamic else {
                 unreachable.append("\(ext) (no content type: declare it)")
+                continue
+            }
+            if let bundle = declaringBundle(of: type.identifier), !partOfMacOS(bundle) {
+                unreachable.append("\(ext) (\(type.identifier) comes from \(bundle.lastPathComponent), which other Macs may not have: declare it)")
                 continue
             }
             if !claims.contains(type.identifier) { unreachable.append("\(ext) (\(type.identifier) not claimed)") }

@@ -138,6 +138,9 @@
 				<string>pug</string>
 				<string>styl</string>
 				<string>pcss</string>
+				<string>fs</string>
+				<string>gs</string>
+				<string>cl</string>
 			</array>
 		</dict>
 	</dict>
@@ -165,6 +168,8 @@
 				<string>nvmrc</string>
 				<string>envrc</string>
 				<string>nfo</string>
+				<string>cfg</string>
+				<string>config</string>
 			</array>
 		</dict>
 	</dict>
