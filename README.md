@@ -17,6 +17,16 @@ Greece makes Quick Look beautiful and useful for the files developers, writers a
   <img src="docs/images/agent-skill.png" width="49%" alt="An agent skill package with SKILL.md open">
 </p>
 
+## Install
+
+Download **[Greece.dmg](https://github.com/scorchy38/greece-quicklook/releases/latest/download/Greece.dmg)** from the [latest release](https://github.com/scorchy38/greece-quicklook/releases/latest), drag Greece to Applications and open it once: it walks you through turning previews on, and keeps itself up to date from then on. Greece needs macOS 14 or later.
+
+Greece isn't notarized by Apple yet, so macOS blocks it when it comes from the internet. Before opening the disk image, run this once in Terminal, or approve it in System Settings → Privacy & Security → Open Anyway:
+
+```sh
+xattr -d com.apple.quarantine ~/Downloads/Greece.dmg
+```
+
 ## What Greece previews
 
 Greece ships eight Quick Look extensions, one per family of formats, so you can switch any family off in System Settings and hand it back to macOS. Together they take 307 file types.

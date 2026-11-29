@@ -67,7 +67,7 @@ struct SettingsEntry: Identifiable, Hashable {
         .init(title: "Restart Quick Look", page: .general, keywords: "reset cache refresh qlmanage"),
         .init(title: "Restore default settings", page: .general, keywords: "reset defaults"),
         .init(title: "Diagnostics", page: .diagnostics, keywords: "troubleshoot not working conflicts extensions repair csv typescript plain text"),
-        .init(title: "Other Quick Look extensions", page: .diagnostics, keywords: "conflict peek looq syntax highlight qlmarkdown"),
+        .init(title: "Other Quick Look extensions", page: .diagnostics, keywords: "conflict competing other apps plugins extensions handlers"),
         .init(title: "Copy report", page: .diagnostics, keywords: "support bug feedback"),
     ]
 }
